@@ -1,0 +1,63 @@
+version: '3.9'
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tareas-postgres
+    environment:
+      POSTGRES_USER: tareas
+      POSTGRES_PASSWORD: tareas
+      POSTGRES_DB: tareas_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tareas -d tareas_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      target: base
+    container_name: api-tareas
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: tareas
+      DB_PASSWORD: tareas
+      DB_NAME: tareas_db
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api-dev:
+    build:
+      context: .
+      target: dev
+    container_name: api-tareas-dev
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: tareas
+      DB_PASSWORD: tareas
+      DB_NAME: tareas_db
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+    command: npm run dev
+
+volumes:
+  pgdata:
